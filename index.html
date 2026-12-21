@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Simulador de viabilidade financeira para eletropostos." />
+    <title>Simulador de Viabilidade de Eletroposto</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <div>
+        <p class="eyebrow">Projeto próprio · mobilidade elétrica</p>
+        <h1>Simulador de viabilidade de eletroposto</h1>
+        <p class="subtitle">
+          Ajuste as premissas e veja receita, custos, margem, ponto de equilíbrio,
+          cenários e payback. Os valores iniciais são exemplos editáveis, não uma promessa de retorno.
+        </p>
+      </div>
+      <div class="hero-actions">
+        <button id="resetButton" type="button" class="button secondary">Restaurar premissas</button>
+        <button id="printButton" type="button" class="button primary">Imprimir / salvar PDF</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <form id="simulatorForm" class="panel inputs" aria-label="Premissas da simulação">
+        <h2>Premissas</h2>
+        <label>Preset por tipo de ponto
+          <select id="presetSelect">
+            <option value="">Personalizado</option>
+            <option value="condominium">Condomínio residencial</option>
+            <option value="commerce">Comércio / shopping</option>
+            <option value="highway">Rodovia / posto de estrada</option>
+            <option value="autoCenter">Centro automotivo / oficina</option>
+            <option value="fleet">Frota / uso cativo</option>
+          </select>
+        </label>
+        <p id="presetDescription" class="muted">Presets são exemplos editáveis de partida, não cotações de mercado. Ajuste qualquer valor depois de escolher.</p>
+
+        <fieldset>
+          <legend>Investimento e operação</legend>
+          <label>Investimento inicial total (R$)<input name="investment" type="number" min="0" step="1000" /></label>
+          <label>Quantidade de carregadores<input name="chargers" type="number" min="1" step="1" /></label>
+          <label>Potência média por carregador (kW)<input name="powerKw" type="number" min="0" step="1" /></label>
+          <label>Horas de operação por dia<input name="hoursPerDay" type="number" min="0" max="24" step="0.5" /></label>
+          <label>Dias de operação por mês<input name="daysPerMonth" type="number" min="0" max="31" step="1" /></label>
+          <label>Ocupação média (%)<input name="occupancyPercent" type="number" min="0" max="100" step="0.5" /></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Preços e custos</legend>
+          <label>Preço cobrado por kWh (R$)<input name="pricePerKwh" type="number" min="0" step="0.05" /></label>
+          <label>Custo da energia por kWh (R$)<input name="energyCostPerKwh" type="number" min="0" step="0.05" /></label>
+          <label>Plataforma e meios de pagamento (% da receita)<input name="platformFeePercent" type="number" min="0" max="100" step="0.5" /></label>
+          <label>Impostos estimados (% da receita)<input name="taxPercent" type="number" min="0" max="100" step="0.5" /></label>
+          <label>Custos fixos mensais (R$)<input name="fixedMonthlyCosts" type="number" min="0" step="100" /></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Projeção</legend>
+          <label>Crescimento anual da demanda (%)<input name="annualDemandGrowthPercent" type="number" step="1" /></label>
+          <label>Reajuste anual do preço (%)<input name="annualPriceAdjustmentPercent" type="number" step="0.5" /></label>
+          <label>Reajuste anual dos custos (%)<input name="annualCostAdjustmentPercent" type="number" step="0.5" /></label>
+          <label>Horizonte de análise (anos)<input name="horizonYears" type="number" min="1" max="20" step="1" /></label>
+        </fieldset>
+      </form>
+
+      <section class="results" aria-live="polite">
+        <article id="verdict" class="panel verdict"></article>
+
+        <div class="cards">
+          <article class="card"><span>Energia vendida / mês</span><strong id="energySold">—</strong></article>
+          <article class="card"><span>Receita bruta / mês</span><strong id="grossRevenue">—</strong></article>
+          <article class="card"><span>Resultado operacional / mês</span><strong id="monthlyResult">—</strong></article>
+          <article class="card"><span>Margem operacional</span><strong id="operatingMargin">—</strong></article>
+          <article class="card"><span>Payback simples</span><strong id="payback">—</strong></article>
+          <article class="card"><span>Ocupação de equilíbrio</span><strong id="breakEven">—</strong></article>
+        </div>
+
+        <article class="panel">
+          <h2>Composição mensal</h2>
+          <div id="monthlyBreakdown" class="table-wrap"></div>
+        </article>
+
+        <article class="panel">
+          <h2>Cenários de ocupação</h2>
+          <p class="muted">Pessimista e otimista variam a ocupação em −30% e +30%, mantendo as demais premissas.</p>
+          <div id="scenarioTable" class="table-wrap"></div>
+        </article>
+
+        <article class="panel">
+          <h2>Fluxo acumulado</h2>
+          <canvas id="projectionChart" width="900" height="340" aria-label="Gráfico do fluxo acumulado por ano"></canvas>
+          <div id="projectionTable" class="table-wrap"></div>
+        </article>
+
+        <article class="panel">
+          <h2>Sensibilidade do resultado mensal</h2>
+          <div id="sensitivityTable" class="table-wrap"></div>
+        </article>
+
+        <article class="panel notes">
+          <h2>Como o cálculo funciona</h2>
+          <p><strong>Energia vendida</strong> = carregadores × potência × horas/dia × dias/mês × ocupação.</p>
+          <p><strong>Resultado</strong> = receita − energia − plataforma/pagamentos − impostos − custos fixos.</p>
+          <p><strong>Payback simples</strong> = investimento inicial ÷ resultado operacional mensal.</p>
+          <p class="muted">
+            Esta é uma estimativa de planejamento. Antes de investir, valide demanda local, capacidade elétrica,
+            demanda contratada, obra, licenças, contrato do ponto, manutenção, disponibilidade dos carregadores e regime tributário.
+          </p>
+        </article>
+      </section>
+    </main>
+
+    <footer>Simulador de viabilidade de eletroposto · premissas editáveis · nenhum dado é enviado ou armazenado.</footer>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
